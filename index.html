@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><title>Test</title><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0f151b;position:fixed;inset:0;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;color:#f4f6f8;font-family:Inter,system-ui,sans-serif}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0;touch-action:none}
+#m{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#0f151b;padding:24px;z-index:3}
+form{width:100%;max-width:360px;display:grid;gap:14px}
+label{font-size:18px}
+input,button{font:inherit;font-size:20px;height:60px;border-radius:14px;box-sizing:border-box;width:100%}
+input{background:#1a232c;color:#fff;border:1px solid #3a4753;padding:0 18px;-webkit-user-select:text;user-select:text}
+button{border:0;background:#f4f6f8;color:#0f151b;font-weight:600}
+button:disabled{opacity:.5}
+input:focus-visible,button:focus-visible{outline:3px solid #6fb1ff;outline-offset:2px}
+#s{font-size:18px;min-height:52px;line-height:1.4;color:#c4ced8}
+#r{display:none;position:fixed;inset:0;align-items:center;justify-content:center;font-weight:600;font-size:22px;background:#0f151b;z-index:2}
+@media(orientation:portrait) and (pointer:coarse){#r{display:flex}}
+</style></head><body><canvas id="c" tabindex="-1"></canvas><div id="r">Obróć telefon</div>
+<div id="m"><form id="f"><label for="h" id="l">Hasło</label><input id="h" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false"><button id="g">Graj</button><div id="s" role="status"></div></form></div>
+<script>/* Unity 6.7: касания падают с SuspendError, пока включён JSPI. */try{delete WebAssembly.promising;delete WebAssembly.Suspending}catch(e){}</script>
+<script>
+const $=i=>document.getElementById(i),s=$('s'),enc=new TextEncoder(),un=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+for(const e of['gesturestart','dblclick','contextmenu'])document.addEventListener(e,x=>x.preventDefault());
+document.addEventListener('touchmove',x=>x.preventDefault(),{passive:false});
+if(location.hash.length>1){$('h').value=decodeURIComponent(location.hash.slice(1));history.replaceState(null,'',location.pathname+location.search);$('h').hidden=$('l').hidden=true}
+let key;
+const open_=(b,a)=>crypto.subtle.decrypt({name:'AES-GCM',iv:b.subarray(0,12),additionalData:enc.encode(a)},key,b.subarray(12));
+$('f').onsubmit=async e=>{e.preventDefault();$('g').disabled=true;$('h').blur();
+ try{const p=document.documentElement.requestFullscreen?.();p&&p.then(()=>screen.orientation?.lock?.('landscape')).catch(()=>{})}catch(_){}
+ try{
+  s.textContent='Sprawdzam hasło…';
+  const M=await(await fetch('m.json',{cache:'no-cache'})).json();
+  const k0=await crypto.subtle.importKey('raw',enc.encode($('h').value.trim().toLowerCase()),'PBKDF2',false,['deriveKey']);
+  key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:un(M.salt),iterations:M.it},k0,{name:'AES-GCM',length:256},false,['decrypt']);
+  try{await open_(un(M.check),'check')}catch(_){$('h').hidden=$('l').hidden=false;s.textContent='Złe hasło. Spróbuj jeszcze raz.';$('g').disabled=false;return}
+  const all=Object.values(M.files).reduce((a,f)=>a+f.n,0);let got=0;const U={};
+  for(const n in M.files){const out=[];for(let i=0;i<M.files[n].p.length;i++){
+    const r=await fetch('d/'+M.files[n].p[i]+'?v='+encodeURIComponent(M.salt.slice(0,8)));if(!r.ok)throw Error('plik '+r.status);
+    const b=new Uint8Array(await r.arrayBuffer());out.push(new Blob([await open_(b,n+':'+i)]));got+=b.length-28;
+    s.textContent='Pobieram '+Math.round(got/all*100)+'%'}
+   U[n]=URL.createObjectURL(new Blob(out,{type:n=='loader'?'text/javascript':'application/octet-stream'}))}
+  await new Promise((ok,no)=>{const t=document.createElement('script');t.src=U.loader;t.onload=ok;t.onerror=()=>no(Error('loader'));document.body.append(t)});
+  await createUnityInstance($('c'),{dataUrl:U.data,frameworkUrl:U.framework,codeUrl:U.code,companyName:'Prawko',productName:'Prawko',productVersion:'0.1.0',devicePixelRatio:Math.min(devicePixelRatio||1,2),cacheControl:()=>'no-store'},p=>s.textContent='Uruchamiam '+Math.round(p*100)+'%');
+  $('m').remove();for(const n in U)URL.revokeObjectURL(U[n]);
+ }catch(e){s.textContent='Błąd: '+(e&&e.message||e);$('g').disabled=false}
+};
+</script></body></html>
