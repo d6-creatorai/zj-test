@@ -34,11 +34,14 @@ $('f').onsubmit=async e=>{e.preventDefault();$('g').disabled=true;$('h').blur();
   const k0=await crypto.subtle.importKey('raw',enc.encode($('h').value.trim().toLowerCase()),'PBKDF2',false,['deriveKey']);
   key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:un(M.salt),iterations:M.it},k0,{name:'AES-GCM',length:256},false,['decrypt']);
   try{await open_(un(M.check),'check')}catch(_){$('h').hidden=$('l').hidden=false;s.textContent='Złe hasło. Spróbuj jeszcze raz.';$('g').disabled=false;return}
+  // скачанные зашифрованные части остаются на телефоне: после сворачивания Chrome может закрыть вкладку, а качать заново не надо. Новая заливка = новая соль, старое удаляется
+  const C='zj-'+M.salt;let box=null;try{for(const k of await caches.keys())if(k.startsWith('zj-')&&k!==C)await caches.delete(k);box=await caches.open(C)}catch(_){}
   const all=Object.values(M.files).reduce((a,f)=>a+f.n,0);let got=0;const U={};
   for(const n in M.files){const out=[];for(let i=0;i<M.files[n].p.length;i++){
-    const r=await fetch('d/'+M.files[n].p[i]+'?v='+encodeURIComponent(M.salt.slice(0,8)));if(!r.ok)throw Error('plik '+r.status);
-    const b=new Uint8Array(await r.arrayBuffer());out.push(new Blob([await open_(b,n+':'+i)]));got+=b.length-28;
-    s.textContent='Pobieram '+Math.round(got/all*100)+'%'}
+    const u='d/'+M.files[n].p[i]+'?v='+encodeURIComponent(M.salt.slice(0,8));let r=box&&await box.match(u);const had=!!r;
+    if(!r){r=await fetch(u);if(!r.ok)throw Error('plik '+r.status);if(box)await box.put(u,r.clone()).catch(()=>{})}
+    const b=new Uint8Array(await r.arrayBuffer());try{out.push(new Blob([await open_(b,n+':'+i)]))}catch(x){box&&await box.delete(u);throw x}got+=b.length-28;
+    s.textContent=(had?'Wczytuję ':'Pobieram ')+Math.round(got/all*100)+'%'}
    U[n]=URL.createObjectURL(new Blob(out,{type:n=='loader'?'text/javascript':'application/octet-stream'}))}
   await new Promise((ok,no)=>{const t=document.createElement('script');t.src=U.loader;t.onload=ok;t.onerror=()=>no(Error('loader'));document.body.append(t)});
   await createUnityInstance($('c'),{dataUrl:U.data,frameworkUrl:U.framework,codeUrl:U.code,companyName:'Prawko',productName:'Prawko',productVersion:'0.1.0',devicePixelRatio:Math.min(devicePixelRatio||1,2),cacheControl:()=>'no-store'},p=>s.textContent='Uruchamiam '+Math.round(p*100)+'%');
